@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modifica un producto</title>
+</head>
+<body>
+    <h3>Modifica un producto</h3><br><br>
+    <form action="/actualizaproducto" method="post" enctype="multipart/form-data">
+        <label for="id">Id Producto: </label>
+        <input type="text" required name="id" value="{{datos[0]}}" readonly><br>
+        <label for="nombre">Nombre Producto: </label>
+        <input type="text" required name="nombre" value="{{datos[1]}}"><br>
+        <label for="precio">Precio: </label>
+        <input type="number" required name="precio" value="{{datos[2]}}"><br>
+        <label for="stock">Stock: </label>
+        <input type="number" name="stock" value="{{datos[3]}}"><br>
+        <label for="foto">Foto</label>
+        <input type="file" name="foto"><br><br>
+        <button>Actualizar</button><br><br>
+    </form>
+</body>
+</html>

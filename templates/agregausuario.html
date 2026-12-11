@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agrega un nuevo usuario</title>
+</head>
+<body>
+    <h3>Agrega un nuevo usuario</h3><br><br>
+    <form action="/guardausuario" method="post" enctype="multipart/form-data">
+        <label for="id">Usuario: </label>
+        <input type="text" required name="usuario"><br>
+        <label for="nombre">Nombre usuario: </label>
+        <input type="text" required name="nombre" value={{datos[1]}}><br>
+        <label for="contrasena">Contraseña: </label>
+        <input type="password" required name="contrasena" value={{datos[2]}}><br>
+        <label for="rol">Rol: </label>
+        <input type="text" name="rol" value={{datos[3]}}><br>
+        <button>Guardar</button><br><br>
+        <h1>{{datos[0]}}</h1>
+    </form>
+</body>
+</html>

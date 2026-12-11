@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registrar nueva venta</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ventas.css') }}">
+</head>
+<body>
+    <h3>Registrar Nueva Venta #{{ num_venta }}</h3>
+    <a class="btn-enlace" href="/ventas">Volver al listado</a>
+
+    {% if error %}
+    <p class="error-banner">{{ error }}</p>
+    {% endif %}
+
+    <form id="form-venta" action="/guardaventa" method="post">
+        <div class="panel-cabecera">
+            <div class="campo">
+                <label for="id_cliente">Cliente:</label>
+                <select name="id_cliente" id="id_cliente" required>
+                    <option value="">-- Seleccione un cliente --</option>
+                    {% for c in clientes %}
+                    <option value="{{ c[0] }}">
+                        {{ c[0] }} - {{ c[1] }} (Cupo disponible: ${{ c[2] - c[3] }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="campo">
+                <label for="fecha">Fecha:</label>
+                <input type="date" name="fecha" id="fecha" value="{{ fecha_hoy }}" required>
+            </div>
+
+            <div class="campo">
+                <label for="credito">Tipo de venta:</label>
+                <select name="credito" id="credito">
+                    <option value="0">Contado</option>
+                    <option value="1">Crédito</option>
+                </select>
+            </div>
+        </div>
+
+        <button type="submit" class="btn-guardar">Guardar Venta</button>
+    </form>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detalle de Venta #{{ venta[0] }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ventas.css') }}">
+</head>
+<body>
+    <h3>Gestión de Detalle - Venta #{{ venta[0] }}</h3>
+    <a class="btn-enlace" href="/ventas">Volver a ventas</a>
+    <a class="btn-enlace" href="/modificaventa/{{ venta[0] }}">Editar cabecera de venta</a>
+
+    {% if error %}
+    <p class="error-banner">{{ error }}</p>
+    {% endif %}
+
+    <div class="panel-cabecera">
+        <p><strong>Cliente:</strong> {{ venta[1] }} - {{ venta[2] }}</p>
+        <p><strong>Fecha:</strong> {{ venta[3] }}</p>
+        <p><strong>Modalidad:</strong> {{ 'Crédito' if venta[4] == 1 else 'Contado' }}</p>
+        <p><strong>Total Venta:</strong> ${{ venta[5] }}</p>
+        <p><strong>Valor Pagado:</strong> ${{ venta[6] }}</p>
+    </div>
+
+    <fieldset class="panel-productos">
+        <legend>Adicionar Producto a la Venta</legend>
+        <form id="form-agregar-detalle" action="/detalleventa/{{ venta[0] }}/agregar" method="post" class="fila-agregar">
+            <select name="id_producto" id="det-select-producto" required>
+                <option value="">-- Seleccione un producto --</option>
+                {% for p in productos %}
+                <option value="{{ p[0] }}" data-precio="{{ p[2] }}" data-stock="{{ p[3] }}">
+                    {{ p[0] }} - {{ p[1] }} | Precio: ${{ p[2] }} (Stock: {{ p[3] }})
+                </option>
+                {% endfor %}
+            </select>
+
+            <input type="number" name="cantidad" id="det-cantidad" min="1" value="1" required placeholder="Cantidad">
+            <input type="text" id="det-precio-vista" readonly placeholder="Precio BD">
+            <input type="text" id="det-subtotal-vista" readonly placeholder="Subtotal">
+            <button type="submit" class="btn-guardar">Adicionar Producto</button>
+        </form>
+        <p id="det-mensaje-error" class="error"></p>
+    </fieldset>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Código</th>
+                <th>Producto</th>
+                <th>Cantidad</th>
+                <th>Precio Unitario (BD)</th>
+                <th>Subtotal</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for d in detalles %}
+            <tr>
+                <td>{{ d[0] }}</td>
+                <td>{{ d[1] }}</td>
+                <td>
+                    <form action="/detalleventa/{{ venta[0] }}/modificar" method="post" class="form-inline-detalle">
+                        <input type="hidden" name="id_producto" value="{{ d[0] }}">
+                        <input type="number" name="cantidad" min="1" max="{{ d[2] + d[5] }}" value="{{ d[2] }}" required style="width: 75px;">
+                </td>
+                <td>${{ d[3] }}</td>
+                <td>${{ d[4] }}</td>
+                <td class="acciones">
+                        <button type="submit" class="btn-actualizar-item">Guardar</button>
+                    </form>
+                    <a class="btn-eliminar-item"
+                       onclick="return confirm('¿Seguro elimina {{ d[1] }} de esta venta?')"
+                       href="/detalleventa/{{ venta[0] }}/eliminar/{{ d[0] }}">Eliminar</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="6">Esta venta aún no tiene productos registrados en su detalle.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <script src="{{ url_for('static', filename='js/detalleventa.js') }}"></script>
+</body>
+</html>

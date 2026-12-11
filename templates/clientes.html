@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de clientes</title>
+</head>
+<body>
+    <h3>CLIENTES</h3><br>
+    <a href="/agregacliente">Agregar un nuevo cliente</a>
+    <table border>
+        <thead>
+            <td>Id</td>
+            <td>Nombre</td>
+            <td>Cupo crédito</td>
+            <td>Saldo</td>
+            <td>Acciones</td>
+        </thead>
+        <tbody>
+            {% for c in clt %}
+            <tr>
+                <td>{{c[0]}}</td>
+                <td>{{c[1]}}</td>
+                <td>{{c[2]}}</td>
+                <td>{{c[3]}}</td>
+                <td>
+                    <a href="/modificacliente/{{c[0]}}">Editar</a>
+                    <a onclick="return confirm('Seguro elimina este cliente?')" href="/eliminacliente/{{c[0]}}">Borrar</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

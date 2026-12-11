@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agrega un nuevo producto</title>
+</head>
+<body>
+    <h3>Agrega un nuevo producto</h3><br><br>
+    <form action="/guardaproducto" method="post" enctype="multipart/form-data">
+        <label for="id">Id Producto: </label>
+        <input type="text" required name="id"><br>
+        <label for="nombre">Nombre Producto: </label>
+        <input type="text" required name="nombre" value={{datos[1]}}><br>
+        <label for="precio">Precio: </label>
+        <input type="number" required name="precio" value={{datos[2]}}><br>
+        <label for="stock">Stock: </label>
+        <input type="number" name="stock" value={{datos[3]}}><br>
+        <label for="foto">Foto</label>
+        <input type="file" name="foto"><br><br>
+        <button>Guardar</button><br><br>
+        <h1>{{datos[0]}}</h1>
+    </form>
+</body>
+</html>

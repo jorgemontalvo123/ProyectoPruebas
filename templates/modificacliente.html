@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modifica un cliente</title>
+</head>
+<body>
+    <h3>Modifica un cliente</h3><br><br>
+    <form action="/actualizacliente" method="post" enctype="multipart/form-data">
+        <label for="id">Id cliente: </label>
+        <input type="text" required name="id" value="{{datos[0]}}" readonly><br>
+        <label for="nombre">Nombre cliente: </label>
+        <input type="text" required name="nombre" value="{{datos[1]}}"><br>
+        <label for="cupo">Cupo crédito: </label>
+        <input type="number" required name="cupo" value="{{datos[2]}}"><br>
+        <label for="saldo">Saldo: </label>
+        <input type="number" name="saldo" value="{{datos[3]}}"><br>
+        <button>Actualizar</button><br><br>
+    </form>
+</body>
+</html>

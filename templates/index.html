@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ingreso a la aplicación</title>
+</head>
+<body>
+    <h3>Digite sus credenciales</h3>
+    <form action="/login" method="post">
+        <label for="usuario">Usuario: </label>
+        <input type="text" name="usuario" required><br>
+        <label for="contrasena">Contraseña: </label>
+        <input type="password" name="contrasena" required><br><br>
+        <button>Ingresar</button><br>
+        <h3>{{msg}}</h3>
+    </form>
+</body>
+</html>

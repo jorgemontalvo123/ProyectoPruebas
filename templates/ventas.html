@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de ventas</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ventas.css') }}">
+</head>
+<body>
+    <h3>VENTAS</h3>
+    <a class="btn-enlace" href="/agregaventa">Registrar nueva venta</a>
+    <table border>
+        <thead>
+            <tr>
+                <th>N° Venta</th>
+                <th>Cliente</th>
+                <th>Fecha</th>
+                <th>Modalidad</th>
+                <th>Total</th>
+                <th>Valor Pagado</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for v in vts %}
+            <tr>
+                <td>{{ v[0] }}</td>
+                <td>{{ v[1] }} - {{ v[2] }}</td>
+                <td>{{ v[3] }}</td>
+                <td>{{ 'Crédito' if v[4] == 1 else 'Contado' }}</td>
+                <td>${{ v[5] }}</td>
+                <td>${{ v[6] }}</td>
+                <td class="acciones">
+                    <a href="/detalleventa/{{ v[0] }}">Detalle</a> |
+                    <a href="/modificaventa/{{ v[0] }}">Editar</a> |
+                    <a onclick="return confirm('¿Seguro elimina esta venta? Se restaurará el stock y el saldo del cliente.')" href="/eliminaventa/{{ v[0] }}">Borrar</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

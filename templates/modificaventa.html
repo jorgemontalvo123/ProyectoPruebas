@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modificar venta #{{ venta[0] }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/ventas.css') }}">
+</head>
+<body>
+    <h3>Modificar Venta #{{ venta[0] }}</h3>
+    <a class="btn-enlace" href="/ventas">Volver al listado</a>
+
+    <form id="form-venta" action="/actualizaventa" method="post" data-modo="editar">
+        <input type="hidden" name="num_venta" value="{{ venta[0] }}">
+
+        <div class="panel-cabecera">
+            <div class="campo">
+                <label for="id_cliente">Cliente:</label>
+                <select name="id_cliente" id="id_cliente" required>
+                    {% for c in clientes %}
+                    <option value="{{ c[0] }}"
+                            data-cupo="{{ c[2] }}"
+                            data-saldo="{{ c[3] }}"
+                            {% if c[0] == venta[1] %}selected{% endif %}>
+                        {{ c[0] }} - {{ c[1] }} (Cupo: ${{ c[2] }} | Saldo actual: ${{ c[3] }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="campo">
+                <label for="fecha">Fecha:</label>
+                <input type="date" name="fecha" id="fecha" value="{{ venta[3] }}" required>
+            </div>
+
+            <div class="campo">
+                <label for="credito">Tipo de venta:</label>
+                <select name="credito" id="credito">
+                    <option value="0" {% if venta[4] == 0 %}selected{% endif %}>Contado</option>
+                    <option value="1" {% if venta[4] == 1 %}selected{% endif %}>Crédito</option>
+                </select>
+            </div>
+        </div>
+
+        <fieldset class="panel-productos">
+            <legend>Modificar / Agregar Productos</legend>
+            <div class="fila-agregar">
+                <select id="select-producto">
+                    <option value="">-- Seleccione un producto --</option>
+                    {% for p in productos %}
+                    <option value="{{ p[0] }}" data-nombre="{{ p[1] }}" data-precio="{{ p[2] }}" data-stock="{{ p[3] }}">
+                        {{ p[1] }} - ${{ p[2] }} (Stock bodega: {{ p[3] }})
+                    </option>
+                    {% endfor %}
+                </select>
+                <input type="number" id="input-cantidad" min="1" value="1" placeholder="Cantidad">
+                <button type="button" id="btn-agregar-item">Agregar</button>
+            </div>
+            <p id="mensaje-error" class="error"></p>
+        </fieldset>
+
+        <table id="tabla-detalle">
+            <thead>
+                <tr>
+                    <th>Código</th>
+                    <th>Producto</th>
+                    <th>Precio Unit.</th>
+                    <th>Cantidad</th>
+                    <th>Subtotal</th>
+                    <th>Quitar</th>
+                </tr>
+            </thead>
+            <tbody id="cuerpo-detalle"></tbody>
+        </table>
+
+        <div class="panel-totales">
+            <div class="campo">
+                <label for="total">Total Venta:</label>
+                <input type="number" name="total" id="total" value="{{ venta[5] }}" readonly>
+            </div>
+            <div class="campo">
+                <label for="valor_pagado">Valor Pagado / Abono:</label>
+                <input type="number" name="valor_pagado" id="valor_pagado" min="0" value="{{ venta[6] }}" required>
+            </div>
+        </div>
+
+        <input type="hidden" name="items_json" id="items_json" value='{{ items_iniciales }}'>
+        <button type="submit" class="btn-guardar">Actualizar Venta</button>
+    </form>
+
+    <script src="{{ url_for('static', filename='js/ventas.js') }}"></script>
+</body>
+</html>

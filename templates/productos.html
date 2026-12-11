@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de productos</title>
+</head>
+<body>
+    <h3>PRODUCTOS</h3><br>
+    <a href="/agregaproducto">Agregar un nuevo producto</a>
+    <table border>
+        <thead>
+            <td>Id</td>
+            <td>Nombre</td>
+            <td>Precio</td>
+            <td>Stock</td>
+            <td>Foto</td>
+            <td>Acciones</td>
+        </thead>
+        <tbody>
+            {% for p in pds %}
+            <tr>
+                <td>{{p[0]}}</td>
+                <td>{{p[1]}}</td>
+                <td>{{p[2]}}</td>
+                <td>{{p[3]}}</td>
+                <td>
+                    <img src="/uploads/{{p[4]}}" width="100" alt="">
+                </td>
+                <td>
+                    <a href="/modificaproducto/{{p[0]}}">Editar</a>
+                    <a onclick="return confirm('Seguro elimina este producto?')" href="/eliminaproducto/{{p[0]}}">Borrar</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

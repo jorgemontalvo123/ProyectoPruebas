@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de usuario</title>
+</head>
+<body>
+    <h3>USUARIOS</h3><br>
+    <a href="/agregausuario">Agregar un nuevo usuario</a>
+    <table border>
+        <thead>
+            <td>Usuario</td>
+            <td>Nombre</td>
+            <td>Rol</td>
+            <td>Acciones</td>
+        </thead>
+        <tbody>
+            {% for u in usr %}
+            <tr>
+                <td>{{u[0]}}</td>
+                <td>{{u[1]}}</td>
+                <td>{{u[3]}}</td>
+                <td>
+                    <a href="/modificausuario/{{u[0]}}">Editar</a>
+                    <a onclick="return confirm('Seguro elimina este usuario?')" href="/eliminausuario/{{u[0]}}">Borrar</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

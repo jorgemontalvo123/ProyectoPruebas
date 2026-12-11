@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modifica un usuario</title>
+</head>
+<body>
+    <h3>Modifica un usuario</h3><br><br>
+    <form action="/actualizausuario" method="post" enctype="multipart/form-data">
+        <label for="usuario">Usuario: </label>
+        <input type="text" required name="usuario" value="{{datos[0]}}" readonly><br>
+        <label for="nombre">Nombre usuario: </label>
+        <input type="text" required name="nombre" value="{{datos[1]}}"><br>
+        <label for="contrasena">Contraseña: </label>
+        <input type="password" required name="contrasena"><br>
+        <label for="rol">Rol: </label>
+        <input type="text" name="rol" value="{{datos[3]}}"><br>
+        <button>Actualizar</button><br><br>
+    </form>
+</body>
+</html>
