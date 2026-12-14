@@ -1,11 +1,18 @@
 import pytest
 from datetime import date
+from io import BytesIO
+from unittest.mock import Mock
+from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
+
+from werkzeug.datastructures import FileStorage
 import mysql.connector
 
 # Importar app, rutas y modelos del proyecto
 import app as main_app
 from conexion import app, mi_db, mi_cursor
 from models.clientes import mis_clientes
+from models.productos import mis_productos
 from models.ventas import mis_ventas
 
 # IDs reservados para las pruebas del Integrante 1 (evita colisiones con datos reales)
@@ -52,14 +59,15 @@ def limpiar_datos_prueba():
     mi_db.commit()
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def aislar_base_de_datos():
-    """Fixture automática que garantiza BD limpia ANTES y DESPUÉS de cada test."""
+    """Limpia los identificadores reservados de Clientes y Productos."""
     limpiar_datos_prueba()
     yield
     limpiar_datos_prueba()
 
 
+@pytest.mark.usefixtures("aislar_base_de_datos")
 class TestClientesYBase:
     """Suite de pruebas para Clientes y Arquitectura Base (Integrante 1)."""
 
@@ -146,6 +154,9 @@ class TestClientesYBase:
         cupo_disponible = cupo_credito - saldo
 
         assert cupo_disponible == 650000.0
+        mis_ventas._verificar_cupo_cliente("999005", 650000)
+        with pytest.raises(ValueError, match=r"Cupo disponible: \$650000"):
+            mis_ventas._verificar_cupo_cliente("999005", 650001)
 
     # =========================================================================
     # PRUEBAS DE INTEGRACIÓN (2 FLUJOS END-TO-END)
@@ -184,10 +195,12 @@ class TestClientesYBase:
         num_venta = venta[0]
 
         # Paso 3: Intentar agregar 3 unidades ($50.000 x 3 = $150.000 > cupo $100.000)
-        self.client.post(f"/detalleventa/{num_venta}/agregar", data={
+        rechazo = self.client.post(f"/detalleventa/{num_venta}/agregar", data={
             "id_producto": TEST_PRODUCTO_ID_I1,
             "cantidad": "3"
-        }, follow_redirects=True)
+        })
+        assert rechazo.status_code == 302
+        assert "Cupo insuficiente" in parse_qs(urlsplit(rechazo.location).query)["error"][0]
 
         # Verificar en BD que no se insertó el ítem ni se alteró el saldo del cliente
         cliente_post = mis_clientes.consultar_id("999001")[0]
@@ -196,6 +209,10 @@ class TestClientesYBase:
 
         assert float(cliente_post[3]) == 0.0, "El saldo del cliente cambió pese a exceder el cupo."
         assert cantidad_detalles == 0, "Se insertó el detalle superando el cupo disponible."
+        mi_cursor.execute("SELECT total, valor_pagado FROM venta WHERE num_venta = %s", (num_venta,))
+        assert mi_cursor.fetchone() == (0, 0)
+        mi_cursor.execute("SELECT stock FROM productos WHERE id_producto = %s", (TEST_PRODUCTO_ID_I1,))
+        assert mi_cursor.fetchone()[0] == 10
 
     def test_pi02_flujo_borrado_logico_impide_nuevas_ventas(self):
         """
@@ -234,6 +251,7 @@ class TestClientesYBase:
         assert ventas_creadas == 0, "El sistema permitió asociar una nueva venta a un cliente inactivo."
 
 
+@pytest.mark.usefixtures("aislar_base_de_datos")
 class TestProductosPreciosStock:
     """Suite de pruebas para Productos, Precios y Stock (Integrante 2)."""
 
@@ -382,17 +400,15 @@ class TestProductosPreciosStock:
         mi_cursor.execute("SELECT stock FROM productos WHERE id_producto = %s", ("P99904",))
         assert mi_cursor.fetchone()[0] == 10
 
-        # Actualización directa de stock (simula entrada/salida de bodega)
-        mi_cursor.execute("UPDATE productos SET stock = stock + 15 WHERE id_producto = %s", ("P99904",))
-        mi_db.commit()
+        # Registrar una entrada de 15 unidades a través del modelo de bodega.
+        mis_productos.modificar(["P99904", "Producto Stock Directo", 20000, 25, FileStorage(filename="")])
 
         # Verificar stock actualizado (10 + 15 = 25)
         mi_cursor.execute("SELECT stock FROM productos WHERE id_producto = %s", ("P99904",))
         assert mi_cursor.fetchone()[0] == 25
 
-        # Reducir stock (simula salida)
-        mi_cursor.execute("UPDATE productos SET stock = stock - 8 WHERE id_producto = %s", ("P99904",))
-        mi_db.commit()
+        # Registrar una salida de 8 unidades con el mismo método.
+        mis_productos.modificar(["P99904", "Producto Stock Directo", 20000, 17, FileStorage(filename="")])
 
         # Verificar stock final (25 - 8 = 17)
         mi_cursor.execute("SELECT stock FROM productos WHERE id_producto = %s", ("P99904",))
@@ -411,7 +427,14 @@ class TestProductosPreciosStock:
 
         # Preparar: cliente con cupo $100.000, saldo 0; producto $20.000 stock 10
         self._crear_cliente_auxiliar(id_cliente="999104", cupo=100000, saldo=0)
-        self._crear_producto_auxiliar(id_producto="P99905", precio=20000, stock=10)
+        resp_producto = self.client.post("/guardaproducto", data={
+            "id": "P99905",
+            "nombre": "Producto Test Contado",
+            "precio": "20000",
+            "stock": "10",
+            "foto": (BytesIO(), ""),
+        })
+        assert (resp_producto.status_code, resp_producto.location) == (302, "/productos")
         fecha_hoy = date.today().strftime("%Y-%m-%d")
 
         # Paso 1: Crear cabecera de venta al contado (credito = "0")
@@ -459,9 +482,9 @@ class TestProductosPreciosStock:
         assert int(detalle[0]) == 20000, f"Precio en detalle debería ser 20000 (oficial), es {detalle[0]}"
         assert int(detalle[1]) == 3, f"Cantidad en detalle debería ser 3, es {detalle[1]}"
 
-    def test_pi04_flujo_opcional_intento_agregar_item_sin_stock_en_venta_abierta(self):
+    def test_pi06_flujo_opcional_intento_agregar_item_sin_stock_en_venta_abierta(self):
         """
-        PI-04: Flujo opcional - Intento de agregar un ítem sin stock suficiente en una venta abierta,
+        PI-06: Flujo opcional - Intento de agregar un ítem sin stock suficiente en una venta abierta,
         verificando que no haya descuentos parciales ni corrupción de datos.
         """
         self._iniciar_sesion_simulada()
@@ -505,6 +528,7 @@ class TestProductosPreciosStock:
         }, follow_redirects=True)
         # follow_redirects=True: la respuesta final es la página de detalle con error (200), no el redirect (302)
         assert resp_fail.status_code == 200
+        assert "Stock insuficiente" in resp_fail.get_data(as_text=True)
 
         # El endpoint redirige con error, pero lo importante es verificar BD:
         # - NO se debe haber insertado un segundo detalle ni modificado el existente parcialmente
@@ -525,3 +549,228 @@ class TestProductosPreciosStock:
         # Saldo cliente intacto (venta al contado)
         mi_cursor.execute("SELECT saldo FROM clientes WHERE id_cliente = %s", ("999105",))
         assert mi_cursor.fetchone()[0] == 0
+
+
+@pytest.fixture
+def datos_ventas():
+    sufijo = uuid4().hex[:12]
+    cliente, producto_a, producto_b = (prefijo + sufijo for prefijo in ("C3-", "A3-", "B3-"))
+    try:
+        mi_cursor.execute(
+            "INSERT INTO clientes (id_cliente, nombre, cupo_credito, saldo, activo) VALUES (%s, %s, 100000, 5000, 1)",
+            (cliente, "Cliente Ventas de Prueba"),
+        )
+        mi_cursor.executemany(
+            "INSERT INTO productos (id_producto, nombre, precio, stock, foto, activo) VALUES (%s, %s, %s, %s, '', 1)",
+            [(producto_a, "Producto A", 10000, 10), (producto_b, "Producto B", 15000, 8)],
+        )
+        mi_db.commit()
+        yield cliente, producto_a, producto_b
+    finally:
+        mi_db.rollback()
+        mi_cursor.execute(
+            "DELETE dv FROM detalle_venta dv JOIN venta v ON dv.num_venta = v.num_venta WHERE v.id_cliente = %s",
+            (cliente,),
+        )
+        mi_cursor.execute("DELETE FROM venta WHERE id_cliente = %s", (cliente,))
+        mi_cursor.execute("DELETE FROM productos WHERE id_producto IN (%s, %s)", (producto_a, producto_b))
+        mi_cursor.execute("DELETE FROM clientes WHERE id_cliente = %s", (cliente,))
+        mi_db.commit()
+
+
+@pytest.fixture
+def cliente_flask(monkeypatch):
+    monkeypatch.setitem(app.config, "TESTING", True)
+    with app.test_client() as cliente:
+        yield cliente
+
+
+def iniciar_sesion_ventas(cliente_flask):
+    with cliente_flask.session_transaction() as sesion:
+        sesion.update(login=True, usuario="admin_test", nombre="Operador de pruebas", rol="a")
+
+
+def ventas_de_cliente(cliente):
+    mi_cursor.execute("SELECT num_venta FROM venta WHERE id_cliente = %s", (cliente,))
+    return [registro[0] for registro in mi_cursor.fetchall()]
+
+
+def abrir_venta_a_credito(cliente_flask, cliente, fecha):
+    respuesta = cliente_flask.post("/guardaventa", data={"id_cliente": cliente, "fecha": fecha, "credito": "1"})
+    assert (respuesta.status_code, respuesta.location) == (302, "/ventas")
+    num_venta, = ventas_de_cliente(cliente)
+    return num_venta
+
+
+def comprobar_estado_venta(num_venta, datos, fecha, total, detalles, existencias, saldo, cupo=100000, precio_a=10000):
+    cliente, producto_a, producto_b = datos
+    mi_cursor.execute(
+        "SELECT id_cliente, fecha, credito, total, valor_pagado FROM venta WHERE num_venta = %s",
+        (num_venta,),
+    )
+    assert mi_cursor.fetchone() == (cliente, fecha, 1, total, 0), "Cabecera de venta"
+
+    mi_cursor.execute(
+        "SELECT id_producto, cantidad, precio FROM detalle_venta WHERE num_venta = %s ORDER BY id_producto",
+        (num_venta,),
+    )
+    assert mi_cursor.fetchall() == detalles, "Filas del detalle de venta"
+
+    mi_cursor.execute(
+        "SELECT id_producto, precio, stock FROM productos WHERE id_producto IN (%s, %s) ORDER BY id_producto",
+        (producto_a, producto_b),
+    )
+    assert mi_cursor.fetchall() == [
+        (producto_a, precio_a, existencias[0]), (producto_b, 15000, existencias[1]),
+    ], "Precios y existencias de los dos productos"
+
+    mi_cursor.execute("SELECT cupo_credito, saldo, activo FROM clientes WHERE id_cliente = %s", (cliente,))
+    assert mi_cursor.fetchone() == (cupo, saldo, 1), "Cupo, saldo y estado del cliente"
+
+
+class TestVentasCabeceraDetalle:
+    def test_pu09_registrar_cabecera_inicializa_totales(self, datos_ventas):
+        cliente, _, _ = datos_ventas
+        fecha = date(2026, 11, 25)
+        num_venta = mis_ventas.registrar_cabecera(cliente, fecha.isoformat(), 1)
+
+        assert ventas_de_cliente(cliente) == [num_venta]
+        comprobar_estado_venta(num_venta, datos_ventas, fecha, 0, [], (10, 8), 5000)
+
+    def test_pu10_calcular_subtotales_y_total_del_detalle(self, datos_ventas):
+        cliente, producto_a, producto_b = datos_ventas
+        items = [{"id_producto": producto_a, "cantidad": 2}, {"id_producto": producto_b, "cantidad": 3}]
+        num_venta = mis_ventas.registrar(cliente, "2026-11-25", 0, 0, items)
+
+        detalles = {
+            id_producto: (cantidad, precio, subtotal)
+            for id_producto, _, cantidad, precio, subtotal, _ in mis_ventas.consultar_detalle(num_venta)
+        }
+        assert detalles == {producto_a: (2, 10000, 20000), producto_b: (3, 15000, 45000)}
+        mi_cursor.execute("SELECT total, valor_pagado FROM venta WHERE num_venta = %s", (num_venta,))
+        assert mi_cursor.fetchone() == (65000, 65000)
+
+    def test_pu11_validar_credito_frente_al_saldo_pendiente(self, datos_ventas):
+        cliente, _, producto_b = datos_ventas
+        mi_cursor.execute("UPDATE clientes SET cupo_credito = 31000 WHERE id_cliente = %s", (cliente,))
+        mi_db.commit()
+        items = [{"id_producto": producto_b, "cantidad": 2}]
+
+        with pytest.raises(ValueError, match=r"Cupo disponible: \$26000, crédito requerido: \$26001"):
+            mis_ventas.registrar(cliente, "2026-11-25", 1, 3999, items)
+        assert ventas_de_cliente(cliente) == []
+
+        num_venta = mis_ventas.registrar(cliente, "2026-11-25", 1, 4000, items)
+        mi_cursor.execute("SELECT credito, total, valor_pagado FROM venta WHERE num_venta = %s", (num_venta,))
+        assert mi_cursor.fetchone() == (1, 30000, 4000)
+        mi_cursor.execute("SELECT saldo FROM clientes WHERE id_cliente = %s", (cliente,))
+        assert mi_cursor.fetchone() == (31000,)
+
+    def test_pu12_respuestas_http_de_rutas_ventas(self, cliente_flask, monkeypatch):
+        registrar = Mock(return_value=12)
+        agregar = Mock(side_effect=ValueError("Cupo insuficiente"))
+        monkeypatch.setattr(mis_ventas, "registrar_cabecera", registrar)
+        monkeypatch.setattr(mis_ventas, "agregar_item_detalle", agregar)
+        cabecera = {"id_cliente": "C3", "fecha": "2026-11-25", "credito": "1"}
+
+        sin_sesion = cliente_flask.post("/guardaventa", data=cabecera)
+        assert (sin_sesion.status_code, sin_sesion.location) == (302, "/")
+        registrar.assert_not_called()
+
+        iniciar_sesion_ventas(cliente_flask)
+        metodo_incorrecto = cliente_flask.get("/guardaventa")
+        assert metodo_incorrecto.status_code == 405
+        assert "POST" in metodo_incorrecto.headers["Allow"]
+        registrar.assert_not_called()
+
+        exito = cliente_flask.post("/guardaventa", data=cabecera)
+        assert (exito.status_code, exito.location) == (302, "/ventas")
+        registrar.assert_called_once_with("C3", "2026-11-25", "1")
+
+        rechazo = cliente_flask.post("/detalleventa/12/agregar", data={"id_producto": "A3", "cantidad": "2"})
+        destino = urlsplit(rechazo.location)
+        assert (rechazo.status_code, destino.path) == (302, "/detalleventa/12")
+        assert parse_qs(destino.query) == {"error": ["Cupo insuficiente"]}
+        agregar.assert_called_once_with(12, "A3", 2)
+
+    def test_pi04_flujo_4_ciclo_de_vida_venta_a_credito(self, cliente_flask, datos_ventas):
+        cliente, producto_a, producto_b = datos_ventas
+        fecha = date(2026, 11, 25)
+        iniciar_sesion_ventas(cliente_flask)
+        num_venta = abrir_venta_a_credito(cliente_flask, cliente, fecha.isoformat())
+        ruta = f"/detalleventa/{num_venta}"
+        comprobar_estado_venta(num_venta, datos_ventas, fecha, 0, [], (10, 8), 5000)
+
+        respuesta = cliente_flask.post(f"{ruta}/agregar", data={"id_producto": producto_a, "cantidad": "2"})
+        assert (respuesta.status_code, respuesta.location) == (302, ruta)
+        detalle_a = (producto_a, 2, 10000)
+        comprobar_estado_venta(num_venta, datos_ventas, fecha, 20000, [detalle_a], (8, 8), 25000)
+
+        respuesta = cliente_flask.post(f"{ruta}/agregar", data={"id_producto": producto_b, "cantidad": "1"})
+        assert (respuesta.status_code, respuesta.location) == (302, ruta)
+        detalle_b = (producto_b, 1, 15000)
+        comprobar_estado_venta(num_venta, datos_ventas, fecha, 35000, [detalle_a, detalle_b], (8, 7), 40000)
+
+        respuesta = cliente_flask.post(f"{ruta}/modificar", data={"id_producto": producto_a, "cantidad": "3"})
+        assert (respuesta.status_code, respuesta.location) == (302, ruta)
+        detalle_a_modificado = (producto_a, 3, 10000)
+        comprobar_estado_venta(num_venta, datos_ventas, fecha, 45000, [detalle_a_modificado, detalle_b], (7, 7), 50000)
+
+        respuesta = cliente_flask.get(f"{ruta}/eliminar/{producto_b}")
+        assert (respuesta.status_code, respuesta.location) == (302, ruta)
+        comprobar_estado_venta(num_venta, datos_ventas, fecha, 30000, [detalle_a_modificado], (7, 8), 35000)
+
+    def test_pi05_flujo_5_rechazo_segundo_item_preserva_estado(self, cliente_flask, datos_ventas):
+        cliente, producto_a, producto_b = datos_ventas
+        mi_cursor.execute("UPDATE clientes SET cupo_credito = 50000 WHERE id_cliente = %s", (cliente,))
+        mi_db.commit()
+        fecha = date(2026, 11, 25)
+        iniciar_sesion_ventas(cliente_flask)
+        num_venta = abrir_venta_a_credito(cliente_flask, cliente, fecha.isoformat())
+        ruta = f"/detalleventa/{num_venta}"
+        comprobar_estado_venta(num_venta, datos_ventas, fecha, 0, [], (10, 8), 5000, cupo=50000)
+
+        respuesta = cliente_flask.post(f"{ruta}/agregar", data={"id_producto": producto_a, "cantidad": "2"})
+        assert (respuesta.status_code, respuesta.location) == (302, ruta)
+        detalle_previo = [(producto_a, 2, 10000)]
+        comprobar_estado_venta(num_venta, datos_ventas, fecha, 20000, detalle_previo, (8, 8), 25000, cupo=50000)
+
+        # B tiene stock para 2 unidades, pero $30.000 adicionales superan el cupo restante de $25.000.
+        rechazo = cliente_flask.post(f"{ruta}/agregar", data={"id_producto": producto_b, "cantidad": "2"})
+        destino = urlsplit(rechazo.location)
+        assert (rechazo.status_code, destino.path) == (302, ruta)
+        assert "Cupo insuficiente" in parse_qs(destino.query)["error"][0]
+        pagina = cliente_flask.get(rechazo.location)
+        assert pagina.status_code == 200
+        assert "Cupo insuficiente" in pagina.get_data(as_text=True)
+        comprobar_estado_venta(num_venta, datos_ventas, fecha, 20000, detalle_previo, (8, 8), 25000, cupo=50000)
+
+    def test_rechazo_cupo_tras_cambio_de_precio_revierte_la_operacion(self, cliente_flask, datos_ventas):
+        cliente, producto_a, _ = datos_ventas
+        mi_cursor.execute("UPDATE clientes SET cupo_credito = 50000 WHERE id_cliente = %s", (cliente,))
+        mi_db.commit()
+        fecha = date(2026, 11, 25)
+        iniciar_sesion_ventas(cliente_flask)
+        num_venta = abrir_venta_a_credito(cliente_flask, cliente, fecha.isoformat())
+        ruta = f"/detalleventa/{num_venta}"
+
+        respuesta = cliente_flask.post(f"{ruta}/agregar", data={"id_producto": producto_a, "cantidad": "2"})
+        assert (respuesta.status_code, respuesta.location) == (302, ruta)
+        mi_cursor.execute("UPDATE productos SET precio = 20000 WHERE id_producto = %s", (producto_a,))
+        mi_db.commit()
+
+        # El recálculo de las 3 unidades al precio vigente supera el cupo disponible.
+        rechazo = cliente_flask.post(f"{ruta}/agregar", data={"id_producto": producto_a, "cantidad": "1"})
+        destino = urlsplit(rechazo.location)
+        assert (rechazo.status_code, destino.path) == (302, ruta)
+        assert "Cupo insuficiente" in parse_qs(destino.query)["error"][0]
+        detalle_previo = [(producto_a, 2, 10000)]
+        comprobar_estado_venta(
+            num_venta, datos_ventas, fecha, 20000, detalle_previo, (8, 8), 25000, cupo=50000, precio_a=20000,
+        )
+
+        # Una operación posterior confirma su propia transacción.
+        mis_ventas.registrar_cabecera(cliente, fecha.isoformat(), 0)
+        comprobar_estado_venta(
+            num_venta, datos_ventas, fecha, 20000, detalle_previo, (8, 8), 25000, cupo=50000, precio_a=20000,
+        )

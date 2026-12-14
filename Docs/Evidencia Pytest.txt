@@ -1,0 +1,37 @@
+MySQL 8.0.46 | base tienda | puerto local 3308
+Comando: python -m pytest -v
+
+============================= test session starts =============================
+platform win32 -- Python 3.14.0, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Felipe\AppData\Local\Programs\Python\Python314\python.exe
+rootdir: C:\Users\Felipe\Desktop\Proyectos\ProyectoPruebas
+plugins: anyio-4.11.0
+collecting ... collected 24 items
+
+test_Unit_Integ.py::Test_ventas_y_clientes::test_consultar_cliente_por_id PASSED [  4%]
+test_Unit_Integ.py::Test_ventas_y_clientes::test_verificar_cupo_cliente_parametrizado[10000-False] PASSED [  8%]
+test_Unit_Integ.py::Test_ventas_y_clientes::test_verificar_cupo_cliente_parametrizado[45000-False] PASSED [ 12%]
+test_Unit_Integ.py::Test_ventas_y_clientes::test_verificar_cupo_cliente_parametrizado[45001-True] PASSED [ 16%]
+test_Unit_Integ.py::Test_ventas_y_clientes::test_registrar_cabecera_sin_cupo_disponible_lanza_error PASSED [ 20%]
+test_Unit_Integ.py::Test_ventas_y_clientes::test_integracion_crear_venta_y_agregar_detalle_por_rutas PASSED [ 25%]
+test_proyecto_ventas.py::TestClientesYBase::test_pu01_registro_exitoso_y_rechazo_duplicado PASSED [ 29%]
+test_proyecto_ventas.py::TestClientesYBase::test_pu02_listado_solo_clientes_activos PASSED [ 33%]
+test_proyecto_ventas.py::TestClientesYBase::test_pu03_borrado_logico_cliente PASSED [ 37%]
+test_proyecto_ventas.py::TestClientesYBase::test_pu04_calculo_unitario_cupo_disponible PASSED [ 41%]
+test_proyecto_ventas.py::TestClientesYBase::test_pi01_flujo_crear_cliente_endpoint_y_restriccion_cupo_credito PASSED [ 45%]
+test_proyecto_ventas.py::TestClientesYBase::test_pi02_flujo_borrado_logico_impide_nuevas_ventas PASSED [ 50%]
+test_proyecto_ventas.py::TestProductosPreciosStock::test_pu05_precio_unitario_desde_bd_ignora_precio_cliente PASSED [ 54%]
+test_proyecto_ventas.py::TestProductosPreciosStock::test_pu06_rechazo_cantidad_supera_stock_disponible PASSED [ 58%]
+test_proyecto_ventas.py::TestProductosPreciosStock::test_pu07_rechazo_cantidades_invalidas_negativas_o_cero PASSED [ 62%]
+test_proyecto_ventas.py::TestProductosPreciosStock::test_pu08_actualizacion_directa_inventario_en_bodega PASSED [ 66%]
+test_proyecto_ventas.py::TestProductosPreciosStock::test_pi03_flujo_3_venta_al_contado_descuento_stock_sin_alterar_saldo PASSED [ 70%]
+test_proyecto_ventas.py::TestProductosPreciosStock::test_pi06_flujo_opcional_intento_agregar_item_sin_stock_en_venta_abierta PASSED [ 75%]
+test_proyecto_ventas.py::TestVentasCabeceraDetalle::test_pu09_registrar_cabecera_inicializa_totales PASSED [ 79%]
+test_proyecto_ventas.py::TestVentasCabeceraDetalle::test_pu10_calcular_subtotales_y_total_del_detalle PASSED [ 83%]
+test_proyecto_ventas.py::TestVentasCabeceraDetalle::test_pu11_validar_credito_frente_al_saldo_pendiente PASSED [ 87%]
+test_proyecto_ventas.py::TestVentasCabeceraDetalle::test_pu12_respuestas_http_de_rutas_ventas PASSED [ 91%]
+test_proyecto_ventas.py::TestVentasCabeceraDetalle::test_pi04_flujo_4_ciclo_de_vida_venta_a_credito PASSED [ 95%]
+test_proyecto_ventas.py::TestVentasCabeceraDetalle::test_pi05_flujo_5_rechazo_segundo_item_preserva_estado PASSED [100%]
+
+============================= 24 passed in 3.81s ==============================
+
+Datos de tienda identicos antes y despues.

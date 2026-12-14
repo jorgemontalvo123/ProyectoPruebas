@@ -245,20 +245,24 @@ class Ventas:
             self._verificar_cupo_cliente(venta_actual[1], deuda_actual + incremento_valor, deuda_actual)
 
         existente = self.consultar_item_detalle(num_venta, id_producto)
-        if existente:
-            mi_cursor.execute(
-                "UPDATE detalle_venta SET cantidad = cantidad + %s, precio = %s WHERE num_venta = %s AND id_producto = %s",
-                (cantidad, precio_bd, num_venta, id_producto)
-            )
-        else:
-            mi_cursor.execute(
-                "INSERT INTO detalle_venta (num_venta, id_producto, cantidad, precio) VALUES (%s, %s, %s, %s)",
-                (num_venta, id_producto, cantidad, precio_bd)
-            )
+        try:
+            if existente:
+                mi_cursor.execute(
+                    "UPDATE detalle_venta SET cantidad = cantidad + %s, precio = %s WHERE num_venta = %s AND id_producto = %s",
+                    (cantidad, precio_bd, num_venta, id_producto)
+                )
+            else:
+                mi_cursor.execute(
+                    "INSERT INTO detalle_venta (num_venta, id_producto, cantidad, precio) VALUES (%s, %s, %s, %s)",
+                    (num_venta, id_producto, cantidad, precio_bd)
+                )
 
-        mi_cursor.execute("UPDATE productos SET stock = stock - %s WHERE id_producto = %s", (cantidad, id_producto))
-        self._recalcular_venta(num_venta)
-        mi_db.commit()
+            mi_cursor.execute("UPDATE productos SET stock = stock - %s WHERE id_producto = %s", (cantidad, id_producto))
+            self._recalcular_venta(num_venta)
+            mi_db.commit()
+        except Exception:
+            mi_db.rollback()
+            raise
 
     def modificar_item_detalle(self, num_venta, id_producto, nueva_cantidad):
         nueva_cantidad = int(nueva_cantidad)

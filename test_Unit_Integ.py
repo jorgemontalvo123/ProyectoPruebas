@@ -32,8 +32,8 @@ class Test_ventas_y_clientes:
         )
         # Inserta producto de prueba con precio 10000 y stock 10
         mi_cursor.execute(
-            f"INSERT INTO productos (id_producto, nombre, precio, stock, activo) "
-            f"VALUES ('{self.id_producto_prueba}', 'Producto Pytest', 10000, 10, 1)"
+            f"INSERT INTO productos (id_producto, nombre, precio, stock, foto, activo) "
+            f"VALUES ('{self.id_producto_prueba}', 'Producto Pytest', 10000, 10, '', 1)"
         )
         mi_db.commit()
 

@@ -10,7 +10,7 @@ app.secret_key = str(randint(10000,99999))
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(seconds=300)
 app.config['CARPETAU'] = os.path.join('uploads')
 mi_db = mysql.connector.connect(host="localhost",
-                                port=3306,
+                                port=int(os.environ.get("TIENDA_DB_PORT", "3306")),
                                 user="root",
                                 password="",
                                 database="tienda")
